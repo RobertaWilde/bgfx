@@ -6,6 +6,7 @@
 #include <bx/platform.h>
 
 #include "bgfx_p.h"
+#include <bgfx/depth_conventions.h>
 #include <bgfx/embedded_shader.h>
 #include <bx/file.h>
 #include <bx/mutex.h>
@@ -2766,6 +2767,19 @@ namespace bgfx
 		g_caps.rendererType = m_renderCtx->getRendererType();
 		initAttribTypeSizeTable(g_caps.rendererType);
 
+		const depth_conventions::ValidationReport depthConventionReport =
+			depth_conventions::validateCapsConvention(g_caps);
+		depth_conventions::globalConventionGuard().initialize(
+			  g_caps.rendererType
+			, g_caps.homogeneousDepth
+			, g_caps.originBottomLeft
+			);
+		BX_WARN(depthConventionReport.ok
+			, "Backend depth/NDC convention validation failed for %s: %s"
+			, depth_conventions::conventionEntry(g_caps.rendererType).backendName
+			, depthConventionReport.message
+			);
+
 		g_caps.supported &= _init.capabilities;
 		g_caps.supported |= 0
 			| (BX_ENABLED(BGFX_CONFIG_MULTITHREADED) && !m_singleThreaded ? BGFX_CAPS_RENDERER_MULTITHREADED : 0)
@@ -3648,6 +3662,17 @@ namespace bgfx
 				init.type = RendererType::Noop;
 				m_renderCtx = rendererCreate(init);
 				g_caps.rendererType = RendererType::Noop;
+
+				const depth_conventions::ValidationReport switchConventionReport =
+					depth_conventions::globalConventionGuard().switchBackend(
+					  RendererType::Noop
+					, g_caps.homogeneousDepth
+					, g_caps.originBottomLeft
+					);
+				BX_WARN(switchConventionReport.ok
+					, "Depth/NDC convention validation after backend fallback failed: %s"
+					, switchConventionReport.message
+					);
 			}
 		}
 	}

@@ -11,3 +11,4 @@
 .idea
 tags
 *.pyc
+tests/depth_conventions/depth_conventions_check

@@ -92,6 +92,23 @@ One important constraint: ``bgfx::setViewMode`` must be set **before** any draw 
 
 Views are referenced by ``ViewId`` (a 16-bit integer) in the range ``0`` to ``BGFX_CONFIG_MAX_VIEWS-1`` (4096 ids, fixed). View state is kept for ``Init::Limits::minViews`` views (``BGFX_CONFIG_MIN_VIEWS``, default 256) and allocated in blocks of 64 as views past that are set; a block whose views are all reset is released again once ``Init::Limits::numDrawCallPeakFrames`` frames have gone by. The per-frame copies hold only the views used in that frame and grow and shrink with that count.
 
+Depth and NDC conventions
+-------------------------
+
+Backend switches can change both the NDC depth range and the sign of NDC Y. bgfx keeps the authoritative mapping in ``bgfx::depth_conventions::kBackendConventionTable`` in ``include/bgfx/depth_conventions.h``. Each row contains the backend enum, NDC Z range (``0..1`` or ``-1..1``), NDC Y direction (bottom-to-top or top-to-bottom), and the projection-matrix convention used by that backend.
+
+The table is checked against ``Caps::homogeneousDepth`` and ``Caps::originBottomLeft`` after renderer initialization and again when the internal device-lost path falls back to the Noop backend. ``validateRuntimeConvention`` and ``validateCapsConvention`` return a bitmask report instead of silently choosing one convention. ``convertProjectionMatrix`` applies the equivalent clip-space affine remap to bgfx/bx column-major matrices: Z uses ``zDst = a * zSrc + b`` after perspective division and Y uses the table sign ratio. The conversion is allocation-free and is also covered by the 1,000-call performance gate in ``tests/depth_conventions``.
+
+A ``ConventionSubmissionGuard`` pins the table generation when a projection batch begins. If the backend changes while the batch is open, ``commitSubmission`` reports ``BackendChangedDuringCommit``; the next batch uses the new backend row. The standalone checks cover both Z ranges, Y reversal, perspective and orthographic matrices, mismatched caps, unknown backends, and a switch in the middle of submission.
+
+Run the checks with:
+
+.. code-block:: sh
+
+   cd tests/depth_conventions
+   make test
+   make perf
+
 Encoder API
 -----------
 

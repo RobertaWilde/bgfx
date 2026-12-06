@@ -1,0 +1,18 @@
+{
+  "uid": "72123",
+  "harness": "Codex CLI",
+  "snapshotUrl": "https://github.com/RobertaWilde/bgfx/commit/8c4fbd11cb5a2214f2141cbef04157f057786512",
+  "harnessVersion": "codex-cli 0.167.2",
+  "operatingSystem": "Ubuntu 26.04.1 LTS",
+  "operatingSystemCell": [
+    "MacOS/Linux"
+  ],
+  "outputDirectory": "/home/dev/feedback/uid72123",
+  "wslDistro": "Ubuntu-26.04",
+  "B": {
+    "success": false,
+    "side": "B",
+    "error": "当前执行失败：Incomplete response returned, reason: max_output_tokens",
+    "attempts": 6
+  }
+}

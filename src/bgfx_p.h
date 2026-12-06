@@ -21,6 +21,7 @@
 #endif // BX_CONFIG_DEBUG
 
 #include <bgfx/bgfx.h>
+#include <bgfx/depth_conventions.h>
 #include "config.h"
 
 #include <inttypes.h>
@@ -9048,6 +9049,20 @@ namespace bgfx
 		BGFX_API_FUNC(void setViewTransform(ViewId _id, const void* _view, const void* _proj) )
 		{
 			m_view[_id].setTransform(_view, _proj);
+
+			if (NULL != _proj)
+			{
+				const depth_conventions::ValidationReport conventionReport =
+					depth_conventions::validateProjectionMatrix(
+						static_cast<const float*>(_proj)
+						, depth_conventions::conventionEntry(g_caps.rendererType)
+						);
+				BX_WARN(conventionReport.ok
+					, "Depth/NDC projection convention check for view %d failed: %s"
+					, static_cast<int>(_id)
+					, conventionReport.message
+					);
+			}
 		}
 
 		BGFX_API_FUNC(void setViewOrder(ViewId _id, uint16_t _num, const ViewId* _order) )
