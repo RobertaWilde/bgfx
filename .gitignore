@@ -11,3 +11,4 @@
 .idea
 tags
 *.pyc
+tests/instance_data_cache/instance_data_cache_check
