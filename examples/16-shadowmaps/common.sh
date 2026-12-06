@@ -325,19 +325,28 @@ vec3 findBlocker(sampler2D _sampler, vec4 _shadowCoord, vec2 _searchSize, float 
 float PCSS(sampler2D _sampler, vec4 _shadowCoord, float _bias, vec4 _pcssParams, vec2 _texelSize, vec2 fragCoord)
 {
     // -----------------------------------------------------------------------
-    // PCSS Parameters
+    // PCSS Parameters (from u_pcssParams, resolved per frame on the CPU by
+    // the light-shadowmap-penumbra-bias table)
     // -----------------------------------------------------------------------
 
-    // Blocker search radius in UV space (~10 texels on 1024 map).
-    float searchRadiusUV = 0.01;
+    // Blocker search radius in UV space. Derived from a texel count on the
+    // CPU, so it stays consistent across shadow map resolution changes.
+    float searchRadiusUV = _pcssParams.x;
+
+    // Maximum filter radius in UV space.
+    float maxFilterRadius = _pcssParams.y;
 
     // Penumbra scale. Amplifies the squared depth ratio into a UV-space
     // filter radius. Higher = softer shadows at distance.
     float penumbraScaleX = _pcssParams.z;
     float penumbraScaleY = _pcssParams.w;
 
-    // Maximum filter radius in UV space (~50 texels on 1024 map).
-    float maxFilterRadius = 0.25;
+    // Edge case: zero penumbra width. Contact hardening is disabled, fall
+    // back to a hard shadow and skip the blocker search entirely.
+    if (penumbraScaleX <= 0.0 && penumbraScaleY <= 0.0)
+    {
+        return hardShadow(_sampler, _shadowCoord, _bias);
+    }
 
     // -----------------------------------------------------------------------
     // Per-pixel Poisson disk rotation (Interleaved Gradient Noise)
@@ -372,11 +381,26 @@ float PCSS(sampler2D _sampler, vec4 _shadowCoord, float _bias, vec4 _pcssParams,
     // light direction. For curved objects (spheres, characters), the gap
     // varies across the shadow giving the contact-hardening gradient.
     // For flat objects (cubes), the gap is constant → uniform penumbra.
+    //
+    // Edge case: occluder coincident with the receiver. The depth gap is ~0,
+    // so the penumbra collapses to zero and the contact stays hard. The
+    // blocker depth is clamped away from zero to keep the division stable
+    // for blockers sitting on the light-space near plane.
     // -----------------------------------------------------------------------
-    float penumbraWidth = penumbraScaleX * max(0.0, receiverDepth - avgBlockerDepth) / avgBlockerDepth;
-    float penumbraHeight = penumbraScaleY * max(0.0, receiverDepth - avgBlockerDepth) / avgBlockerDepth;
+    float depthGap = max(0.0, receiverDepth - avgBlockerDepth);
+    float safeBlockerDepth = max(avgBlockerDepth, 1.0e-5);
+    float penumbraWidth = penumbraScaleX * depthGap / safeBlockerDepth;
+    float penumbraHeight = penumbraScaleY * depthGap / safeBlockerDepth;
     float filterRadiusU = clamp(penumbraWidth, 0.0, maxFilterRadius);
     float filterRadiusV = clamp(penumbraHeight, 0.0, maxFilterRadius);
+
+    // Edge case: zero-width penumbra (contact, or tiny depth gap). A zero
+    // radius PCF would sample the same texel repeatedly, so use a single
+    // hard shadow test instead.
+    if (filterRadiusU <= 0.0 && filterRadiusV <= 0.0)
+    {
+        return hardShadow(_sampler, _shadowCoord, _bias);
+    }
 
     // -----------------------------------------------------------------------
     // Step 3: Percentage-Closer Filtering

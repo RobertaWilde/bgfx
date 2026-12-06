@@ -392,6 +392,7 @@ struct Uniforms
 		u_params2          = bgfx::createUniform("u_params2",          bgfx::UniformFreq::Frame, bgfx::UniformType::Vec4);
 		u_color            = bgfx::createUniform("u_color",            bgfx::UniformType::Vec4);
 		u_smSamplingParams = bgfx::createUniform("u_smSamplingParams", bgfx::UniformFreq::Frame, bgfx::UniformType::Vec4);
+		u_pcssParams       = bgfx::createUniform("u_pcssParams",       bgfx::UniformFreq::Frame, bgfx::UniformType::Vec4);
 		u_csmFarDistances  = bgfx::createUniform("u_csmFarDistances",  bgfx::UniformFreq::Frame, bgfx::UniformType::Vec4);
 		u_lightMtx         = bgfx::createUniform("u_lightMtx",         bgfx::UniformType::Mat4);
 
@@ -447,6 +448,7 @@ struct Uniforms
 		bgfx::setFrameUniform(u_params1, m_params1);
 		bgfx::setFrameUniform(u_params2, m_params2);
 		bgfx::setFrameUniform(u_smSamplingParams, m_paramsBlur);
+		bgfx::setFrameUniform(u_pcssParams, m_pcssParams);
 		bgfx::setFrameUniform(u_csmFarDistances, m_csmFarDistances);
 
 		bgfx::setFrameUniform(u_materialKa, &m_materialPtr->m_ka);
@@ -481,6 +483,7 @@ struct Uniforms
 		bgfx::destroy(u_params2);
 		bgfx::destroy(u_color);
 		bgfx::destroy(u_smSamplingParams);
+		bgfx::destroy(u_pcssParams);
 		bgfx::destroy(u_csmFarDistances);
 
 		bgfx::destroy(u_materialKa);
@@ -560,6 +563,11 @@ struct Uniforms
 
 	float m_csmFarDistances[4];
 
+	// PCSS penumbra params, resolved per frame by ShadowPenumbraTable::update():
+	// [0] blocker search radius (UV), [1] max filter radius (UV),
+	// [2] penumbra scale X,        [3] penumbra scale Y.
+	float m_pcssParams[4];
+
 	float* m_lightMtxPtr;
 	float* m_colorPtr;
 	Light* m_lightPtr;
@@ -575,6 +583,7 @@ private:
 	bgfx::UniformHandle u_params2;
 	bgfx::UniformHandle u_color;
 	bgfx::UniformHandle u_smSamplingParams;
+	bgfx::UniformHandle u_pcssParams;
 	bgfx::UniformHandle u_csmFarDistances;
 
 	bgfx::UniformHandle u_materialKa;
@@ -600,6 +609,139 @@ private:
 	bgfx::UniformHandle u_lightAttenuationSpotOuter;
 };
 static Uniforms s_uniforms;
+
+// Penumbra parameters for contact-hardening (PCSS) shadows.
+struct PenumbraParams
+{
+	float m_penumbraScaleX;     //!< Light size X. Scales penumbra width with occluder distance.
+	float m_penumbraScaleY;     //!< Light size Y.
+	float m_searchRadiusTexels; //!< Blocker search radius in shadow map texels (resolution independent).
+	float m_maxFilterRadiusUv;  //!< Max PCF filter radius in shadow map UV space.
+};
+
+// Shadow bias/offset parameters.
+struct ShadowBiasParams
+{
+	float m_depthBias;    //!< Constant depth bias.
+	float m_normalOffset; //!< Receiver offset along the surface normal.
+};
+
+// One row of the light-shadowmap-penumbra-bias table.
+struct ShadowLightEntry
+{
+	Light*                  m_light;     //!< Light casting the shadow.
+	bgfx::FrameBufferHandle m_shadowMap; //!< Shadow map the light renders into.
+	PenumbraParams          m_penumbra;  //!< Penumbra (contact hardening) parameters.
+	ShadowBiasParams        m_bias;      //!< Bias/offset parameters.
+};
+
+// Light-shadowmap-penumbra-bias table. Refreshed every frame so that light
+// movement, penumbra tweaks, bias tweaks and shadow map resolution changes
+// all take effect on the same frame they happen.
+struct ShadowPenumbraTable
+{
+	void reset()
+	{
+		m_numEntries = 0;
+	}
+
+	void add(Light* _light
+		, bgfx::FrameBufferHandle _shadowMap
+		, const PenumbraParams& _penumbra
+		, const ShadowBiasParams& _bias
+		)
+	{
+		BX_ASSERT(m_numEntries < ShadowMapRenderTargets::Count, "Too many shadow lights.");
+		ShadowLightEntry& entry = m_entries[m_numEntries++];
+		entry.m_light     = _light;
+		entry.m_shadowMap = _shadowMap;
+		entry.m_penumbra  = _penumbra;
+		entry.m_bias      = _bias;
+	}
+
+	// Resolve resolution-dependent values and push the table into uniforms.
+	// Must be called once per frame, after the table is (re)built.
+	void update(Uniforms& _uniforms, uint16_t _shadowMapSize) const
+	{
+		if (0 == m_numEntries)
+		{
+			return;
+		}
+
+		// Uniforms are global for the frame; all entries of this example share
+		// the same penumbra/bias settings, so entry 0 is authoritative.
+		const ShadowLightEntry& entry = m_entries[0];
+
+		// Shadow map resolution change: texel-sized search radius is
+		// re-derived from the current resolution every frame.
+		const float texelSize = 1.0f / float(_shadowMapSize);
+
+		_uniforms.m_shadowMapBias   = entry.m_bias.m_depthBias;
+		_uniforms.m_shadowMapOffset = entry.m_bias.m_normalOffset;
+
+		_uniforms.m_pcssParams[0] = entry.m_penumbra.m_searchRadiusTexels * texelSize;
+		_uniforms.m_pcssParams[1] = entry.m_penumbra.m_maxFilterRadiusUv;
+		_uniforms.m_pcssParams[2] = entry.m_penumbra.m_penumbraScaleX;
+		_uniforms.m_pcssParams[3] = entry.m_penumbra.m_penumbraScaleY;
+	}
+
+	ShadowLightEntry m_entries[ShadowMapRenderTargets::Count];
+	uint8_t m_numEntries;
+};
+
+// Performance gate: one frame of shadow processing for 100k triangles must
+// stay within the budget.
+struct ShadowPerfGate
+{
+	enum
+	{
+		TriangleTarget = 100000, //!< Triangle count the budget applies to.
+		BudgetMsX1000  = 3000,   //!< 3 ms budget, in microseconds.
+	};
+
+	void reset()
+	{
+		m_cpuMs        = 0.0;
+		m_gpuMs        = 0.0;
+		m_numTriangles = 0;
+		m_gpuValid     = false;
+	}
+
+	// Gate is only evaluated once the shadow pass processes >= TriangleTarget triangles.
+	bool isActive() const
+	{
+		return m_numTriangles >= uint32_t(TriangleTarget);
+	}
+
+	bool passes() const
+	{
+		const double budgetMs = double(BudgetMsX1000) / 1000.0;
+		if (m_cpuMs > budgetMs)
+		{
+			return false;
+		}
+		if (m_gpuValid && m_gpuMs > budgetMs)
+		{
+			return false;
+		}
+		return true;
+	}
+
+	double   m_cpuMs;        //!< CPU submit time of the shadow map views.
+	double   m_gpuMs;        //!< GPU time of the shadow map views.
+	uint32_t m_numTriangles; //!< Triangles submitted to the shadow pass this frame.
+	bool     m_gpuValid;     //!< False when the backend provides no GPU timers.
+};
+
+static uint32_t meshNumTriangles(const Mesh& _mesh)
+{
+	uint32_t numTriangles = 0;
+	for (uint32_t ii = 0, num = _mesh.m_groups.getNum(); ii < num; ++ii)
+	{
+		numTriangles += _mesh.m_groups[ii].m_numIndices / 3;
+	}
+	return numTriangles;
+}
 
 struct RenderState
 {
@@ -1120,6 +1262,7 @@ struct SceneSettings
 	bool m_showSmCoverage;
 	bool m_stencilPack;
 	bool m_stabilize;
+	bool m_shadowStress;
 };
 
 class ExampleShadowmaps : public entry::AppI
@@ -1811,6 +1954,7 @@ public:
 		m_settings.m_showSmCoverage  = false;
 		m_settings.m_stencilPack     = true;
 		m_settings.m_stabilize       = true;
+		m_settings.m_shadowStress    = false;
 
 		ShadowMapSettings* currentSmSettings = &m_smSettings[m_settings.m_lightType][m_settings.m_depthImpl][m_settings.m_smImpl];
 
@@ -1837,6 +1981,9 @@ public:
 
 		m_timeAccumulatorLight = 0.0f;
 		m_timeAccumulatorScene = 0.0f;
+
+		m_shadowTable.reset();
+		m_shadowPerf.reset();
 
 		m_frameTime.reset();
 	}
@@ -2026,6 +2173,30 @@ public:
 					break;
 			};
 
+			ImGui::Separator();
+			ImGui::Checkbox("Shadow stress (>=100k tris)", &m_settings.m_shadowStress);
+			ImGui::Text("Shadow pass CPU: %.2f ms", m_shadowPerf.m_cpuMs);
+			if (m_shadowPerf.m_gpuValid)
+			{
+				ImGui::Text("Shadow pass GPU: %.2f ms", m_shadowPerf.m_gpuMs);
+			}
+			else
+			{
+				ImGui::Text("Shadow pass GPU: timer n/a");
+			}
+			ImGui::Text("Shadow triangles: %u", m_shadowPerf.m_numTriangles);
+			if (m_shadowPerf.isActive() )
+			{
+				const bool pass = m_shadowPerf.passes();
+				ImGui::TextColored(pass ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.2f, 0.2f, 1.0f)
+					, "Perf gate (100k tris <= 3 ms): %s", pass ? "PASS" : "FAIL"
+					);
+			}
+			else
+			{
+				ImGui::Text("Perf gate: inactive (<100k tris)");
+			}
+
 			ImGui::End();
 #undef IMGUI_RADIO_BUTTON
 
@@ -2099,8 +2270,41 @@ public:
 			imguiEndFrame();
 
 			// Update uniforms.
-			s_uniforms.m_shadowMapBias   = currentSmSettings->m_bias;
-			s_uniforms.m_shadowMapOffset = currentSmSettings->m_normalOffset;
+			// Rebuild the light-shadowmap-penumbra-bias table every frame, so that
+			// light movement, penumbra/bias tweaks and shadow map resolution
+			// changes all take effect on the frame they happen.
+			m_shadowTable.reset();
+			{
+				Light* shadowLight = (LightType::DirectionalLight == m_settings.m_lightType)
+					? &m_directionalLight
+					: &m_pointLight
+					;
+
+				PenumbraParams penumbra;
+				penumbra.m_penumbraScaleX     = currentSmSettings->m_xOffset;
+				penumbra.m_penumbraScaleY     = currentSmSettings->m_yOffset;
+				penumbra.m_searchRadiusTexels = 10.0f;
+				penumbra.m_maxFilterRadiusUv  = 0.25f;
+
+				ShadowBiasParams bias;
+				bias.m_depthBias    = currentSmSettings->m_bias;
+				bias.m_normalOffset = currentSmSettings->m_normalOffset;
+
+				const uint8_t numShadowMaps = (LightType::DirectionalLight == m_settings.m_lightType)
+					? uint8_t(m_settings.m_numSplits)
+					: 1
+					;
+				for (uint8_t ii = 0; ii < numShadowMaps; ++ii)
+				{
+					m_shadowTable.add(shadowLight, s_rtShadowMap[ii], penumbra, bias);
+				}
+
+				// Resolve against the resolution that will be active this frame,
+				// not the (possibly stale) current one.
+				const uint16_t activeShadowMapSize = 1 << uint32_t(currentSmSettings->m_sizePwrTwo);
+				m_shadowTable.update(s_uniforms, activeShadowMapSize);
+			}
+
 			s_uniforms.m_shadowMapParam0 = currentSmSettings->m_customParam0;
 			s_uniforms.m_shadowMapParam1 = currentSmSettings->m_customParam1;
 			s_uniforms.m_depthValuePow   = currentSmSettings->m_depthValuePow;
@@ -2246,6 +2450,9 @@ public:
 			if (bLtChanged || m_currentShadowMapSize != shadowMapSize)
 			{
 				m_currentShadowMapSize = shadowMapSize;
+				// Recompute from the new size: the local currentShadowMapSizef
+				// was captured before the resize and is stale on this frame.
+				currentShadowMapSizef = float(int16_t(m_currentShadowMapSize) );
 				s_uniforms.m_shadowMapTexelSize = 1.0f / currentShadowMapSizef;
 
 				{
@@ -2855,6 +3062,29 @@ public:
 					drawNum = uint8_t(m_settings.m_numSplits);
 				}
 
+				// Perf gate: count triangles submitted to the shadow pass and
+				// time the submission.
+				const uint32_t sceneTriangles = 0
+					+ meshNumTriangles(m_hplaneMesh)
+					+ meshNumTriangles(m_bunnyMesh)
+					+ meshNumTriangles(m_hollowcubeMesh)
+					+ meshNumTriangles(m_cubeMesh)
+					+ meshNumTriangles(m_treeMesh) * numTrees
+					;
+
+				// Stress mode: repeat the scene until the shadow pass processes
+				// at least ShadowPerfGate::TriangleTarget triangles this frame.
+				uint32_t stressRepeat = 1;
+				if (m_settings.m_shadowStress
+				&&  sceneTriangles > 0)
+				{
+					const uint32_t perPass = sceneTriangles * drawNum;
+					stressRepeat = bx::max(1u, (uint32_t(ShadowPerfGate::TriangleTarget) + perPass - 1) / perPass);
+				}
+
+				m_shadowPerf.m_numTriangles = sceneTriangles * drawNum * stressRepeat;
+				const int64_t shadowCpuBegin = bx::getHPCounter();
+
 				for (uint8_t ii = 0; ii < drawNum; ++ii)
 				{
 					const uint8_t viewId = RENDERVIEW_SHADOWMAP_1_ID + ii;
@@ -2865,44 +3095,49 @@ public:
 						renderStateIndex = uint8_t( (ii < 2) ? RenderState::ShadowMap_PackDepthHoriz : RenderState::ShadowMap_PackDepthVert);
 					}
 
-					// Floor.
-					m_hplaneMesh.submit(viewId
-										, mtxFloor
-										, *currentSmSettings->m_progPack
-										, s_renderStates[renderStateIndex]
-										);
-
-					// Bunny.
-					m_bunnyMesh.submit(viewId
-									   , mtxBunny
-									   , *currentSmSettings->m_progPack
-									   , s_renderStates[renderStateIndex]
-									   );
-
-					// Hollow cube.
-					m_hollowcubeMesh.submit(viewId
-											, mtxHollowcube
+					for (uint32_t rr = 0; rr < stressRepeat; ++rr)
+					{
+						// Floor.
+						m_hplaneMesh.submit(viewId
+											, mtxFloor
 											, *currentSmSettings->m_progPack
 											, s_renderStates[renderStateIndex]
 											);
 
-					// Cube.
-					m_cubeMesh.submit(viewId
-									  , mtxCube
-									  , *currentSmSettings->m_progPack
-									  , s_renderStates[renderStateIndex]
-									  );
+						// Bunny.
+						m_bunnyMesh.submit(viewId
+										   , mtxBunny
+										   , *currentSmSettings->m_progPack
+										   , s_renderStates[renderStateIndex]
+										   );
 
-					// Trees.
-					for (uint8_t jj = 0; jj < numTrees; ++jj)
-					{
-						m_treeMesh.submit(viewId
-										  , mtxTrees[jj]
+						// Hollow cube.
+						m_hollowcubeMesh.submit(viewId
+												, mtxHollowcube
+												, *currentSmSettings->m_progPack
+												, s_renderStates[renderStateIndex]
+												);
+
+						// Cube.
+						m_cubeMesh.submit(viewId
+										  , mtxCube
 										  , *currentSmSettings->m_progPack
 										  , s_renderStates[renderStateIndex]
 										  );
+
+						// Trees.
+						for (uint8_t jj = 0; jj < numTrees; ++jj)
+						{
+							m_treeMesh.submit(viewId
+											  , mtxTrees[jj]
+											  , *currentSmSettings->m_progPack
+											  , s_renderStates[renderStateIndex]
+											  );
+						}
 					}
 				}
+
+				m_shadowPerf.m_cpuMs = double(bx::getHPCounter() - shadowCpuBegin) * 1000.0 / double(bx::getHPFrequency() );
 			}
 
 			PackDepth::Enum depthType = (SmImpl::VSM == m_settings.m_smImpl) ? PackDepth::VSM : PackDepth::RGBA;
@@ -3190,6 +3425,25 @@ public:
 			// process submitted rendering primitives.
 			bgfx::frame();
 
+			// Perf gate: collect GPU timings of the shadow map views.
+			{
+				const bgfx::Stats* stats = bgfx::getStats();
+				double gpuMs = 0.0;
+				bool gpuValid = false;
+				for (uint16_t ii = 0; ii < stats->numViewStats; ++ii)
+				{
+					const bgfx::ViewStats& viewStats = stats->viewStats[ii];
+					if (viewStats.view >= RENDERVIEW_SHADOWMAP_1_ID
+					&&  viewStats.view <= RENDERVIEW_SHADOWMAP_4_ID)
+					{
+						gpuMs += double(viewStats.gpuTimeEnd - viewStats.gpuTimeBegin) * 1000.0 / double(stats->gpuTimerFreq);
+						gpuValid = gpuValid || (viewStats.gpuTimeEnd > viewStats.gpuTimeBegin);
+					}
+				}
+				m_shadowPerf.m_gpuMs    = gpuMs;
+				m_shadowPerf.m_gpuValid = gpuValid;
+			}
+
 			return true;
 		}
 
@@ -3228,6 +3482,9 @@ public:
 
 	ShadowMapSettings m_smSettings[LightType::Count][DepthImpl::Count][SmImpl::Count];
 	SceneSettings m_settings;
+
+	ShadowPenumbraTable m_shadowTable;
+	ShadowPerfGate m_shadowPerf;
 
 	uint16_t m_currentShadowMapSize;
 

@@ -20,6 +20,7 @@ uniform vec4 u_lightSpecularPower;
 uniform vec4 u_lightSpotDirectionInner;
 uniform vec4 u_lightAttenuationSpotOuter;
 uniform vec4 u_smSamplingParams;
+uniform vec4 u_pcssParams;
 uniform vec4 u_csmFarDistances;
 
 #if SM_OMNI
@@ -76,7 +77,7 @@ float computeVisibility(sampler2D _sampler
 #elif SM_PCF
 	visibility = PCF(_sampler, shadowcoord, _bias, _samplingParams, _texelSize, _fragCoord);
 #elif SM_PCSS
-	visibility = PCSS(_sampler, shadowcoord, _bias, _samplingParams, _texelSize, _fragCoord);
+	visibility = PCSS(_sampler, shadowcoord, _bias, u_pcssParams, _texelSize, _fragCoord);
 #elif SM_VSM
 	visibility = VSM(_sampler, shadowcoord, _bias, _depthMultiplier, _minVariance);
 #elif SM_ESM
