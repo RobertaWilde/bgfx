@@ -11,3 +11,4 @@
 .idea
 tags
 *.pyc
+tests/bounds_tree/bounds_tree_check
