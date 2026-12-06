@@ -11,3 +11,4 @@
 .idea
 tags
 *.pyc
+/tests/geometry_expansion/geometry_expansion_check

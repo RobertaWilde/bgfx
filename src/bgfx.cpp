@@ -1676,6 +1676,68 @@ namespace bgfx
 			return;
 		}
 
+		if (isValid(_program)
+		&&  0 != geometry::expansionTable().size() )
+		{
+			const Topology::Enum geometryTopology = Topology::Enum(
+				(m_draw.m_stateFlags & BGFX_STATE_PT_MASK) >> BGFX_STATE_PT_SHIFT
+			);
+
+			uint32_t geometryVertexCount = m_draw.m_numVertices;
+			if (UINT32_MAX != m_draw.m_streamMask)
+			{
+				geometryVertexCount = UINT32_MAX;
+				for (bx::BitMaskToIndexIteratorT<uint32_t> it(m_draw.m_streamMask); !it.isDone(); it.next() )
+				{
+					geometryVertexCount = bx::min(geometryVertexCount, m_numVertices[it.getIndex()]);
+				}
+			}
+			else
+			{
+				geometryVertexCount = m_numVertices[0];
+			}
+
+			const bool geometryIndexed = isValid(m_draw.m_indexBuffer)
+				&& UINT32_MAX != m_draw.m_numIndices;
+			const uint32_t geometryCount = geometryIndexed
+				? m_draw.m_numIndices
+				: geometryVertexCount;
+			const uint32_t geometryInputPrimitives =
+				geometry::inputPrimitiveCount(geometryTopology, geometryCount);
+
+			const geometry::ExpansionRow* geometryRow =
+				geometry::expansionTable().find(_program.idx, geometryTopology);
+			if (NULL != geometryRow)
+			{
+				geometry::RuntimeSample geometrySample;
+				geometrySample.shaderKey = _program.idx;
+				geometrySample.inputPrimitive = geometryTopology;
+				geometrySample.inputPrimitiveCount = geometryInputPrimitives;
+				geometrySample.instanceCount = m_draw.m_numInstances;
+				geometrySample.geometryInvocationCount = geometryRow->lastGeometryInvocationCount;
+				geometrySample.actualOutputPerInvocation = geometryRow->maxOutput;
+
+				const geometry::RuntimeResult geometryResult =
+					geometry::expansionTable().validateRuntime(geometrySample);
+				if (geometry::Status::Ok != geometryResult.status)
+				{
+					BX_WARN(false
+						, "Geometry expansion rejected for program %d topology %u (%s): %s, amplified=%llu, aggregate=%u."
+						, _program.idx
+						, uint32_t(geometryTopology)
+						, getName(geometryTopology)
+						, geometry::statusName(geometryResult.status)
+						, static_cast<unsigned long long>(geometryResult.totalOutputPrimitives)
+						, geometryResult.aggregateLimit
+						);
+
+					discard(_flags);
+					++m_numDropped;
+					return;
+				}
+			}
+		}
+
 		const uint32_t renderItemIdx = bx::atomicFetchAndAddsat<uint32_t>(&m_frame->m_numRenderItems, 1, m_frame->m_maxDrawCalls);
 		if (m_frame->m_maxDrawCalls <= renderItemIdx)
 		{

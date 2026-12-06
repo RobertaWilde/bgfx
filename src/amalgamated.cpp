@@ -26,4 +26,5 @@
 #include "video_vk.cpp"
 #include "shader.cpp"
 #include "topology.cpp"
+#include "geometry_expansion.cpp"
 #include "vertexlayout.cpp"

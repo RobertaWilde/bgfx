@@ -21,6 +21,7 @@
 #endif // BX_CONFIG_DEBUG
 
 #include <bgfx/bgfx.h>
+#include <bgfx/geometry_expansion.h>
 #include "config.h"
 
 #include <inttypes.h>
@@ -7958,6 +7959,7 @@ namespace bgfx
 				cmdbuf.write(_handle);
 
 				m_programHashMap.removeByHandle(_handle.idx);
+				geometry::expansionTable().removeShader(_handle.idx);
 			}
 		}
 
