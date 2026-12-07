@@ -199,6 +199,7 @@ function bgfxProjectBase(_kind, _defines)
 		excludes {
 			path.join(BGFX_DIR, "src/bgfx.cpp"),
 			path.join(BGFX_DIR, "src/debug_**.cpp"),
+			path.join(BGFX_DIR, "src/depth_prepass.cpp"),
 			path.join(BGFX_DIR, "src/dxgi.cpp"),
 			path.join(BGFX_DIR, "src/glcontext_**.cpp"),
 			path.join(BGFX_DIR, "src/hmd**.cpp"),

@@ -3563,6 +3563,16 @@ namespace bgfx
 		freeAllHandles(m_submit);
 		m_submit->resetFreeHandles();
 
+		{
+			depth_prepass::FrameInput input = m_depthPrepassInputSet
+				? m_depthPrepassInput
+				: depth_prepass::FrameInput{}
+				;
+			input.frameNum = m_submit->m_frameNum;
+			m_depthPrepass.decide(input);
+			m_depthPrepassInputSet = false;
+		}
+
 		m_submit->finish();
 
 		bx::swap(m_render, m_submit);
@@ -6026,6 +6036,59 @@ namespace bgfx
 	{
 		return s_ctx->getPerfStats();
 	}
+
+	namespace depth_prepass
+	{
+		void setFrameInput(const FrameInput& _input)
+		{
+			BGFX_CHECK_API_THREAD();
+			BGFX_MUTEX_SCOPE(s_ctx->m_resourceApiLock);
+			s_ctx->m_depthPrepassInput = _input;
+			s_ctx->m_depthPrepassInputSet = true;
+		}
+
+		const Record* getFrameRecord()
+		{
+			if (NULL == s_ctx
+			||  0 == s_ctx->m_depthPrepass.historyCount() )
+			{
+				return NULL;
+			}
+
+			return &s_ctx->m_depthPrepass.lastRecord();
+		}
+
+		bool shouldUseDepthPrepass()
+		{
+			const Record* record = getFrameRecord();
+			return NULL != record && record->prepassEnabled;
+		}
+
+		void setConfig(const Config& _config)
+		{
+			if (NULL != s_ctx)
+			{
+				BGFX_MUTEX_SCOPE(s_ctx->m_resourceApiLock);
+				s_ctx->m_depthPrepass.setConfig(_config);
+			}
+		}
+
+		const Config* getConfig()
+		{
+			return NULL != s_ctx
+				? &s_ctx->m_depthPrepass.getConfig()
+				: NULL
+				;
+		}
+
+		const Controller* getController()
+		{
+			return NULL != s_ctx
+				? &s_ctx->m_depthPrepass
+				: NULL
+				;
+		}
+	} // namespace depth_prepass
 
 	RendererType::Enum getRendererType()
 	{

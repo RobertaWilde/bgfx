@@ -28,6 +28,15 @@ Sort keys are sorted via radix sort on the render thread just before GPU submiss
 
 - More detailed description of sort-based draw call bucketing can be found at: `Order your graphics draw calls around! <http://realtimecollisiondetection.net/blog/?p=86>`__
 
+Depth prepass benefit gate
+--------------------------
+
+``bgfx::depth_prepass`` provides an optional per-frame decision for applications that submit an explicit depth-only pass. It consumes aggregate overdraw measurements before ``bgfx::frame`` and records the frame number, overdraw rate, estimated prepass cost, estimated main-pass benefit, net benefit, pass compatibility, and a decision reason.
+
+The model separates opaque fragments from transparent fragments because only opaque/depth-writing fragments can be removed by a prepass. Cost includes the depth clear and depth write bandwidth, prepass fragment/raster work, triangles, and draw submissions. Benefit includes hidden opaque fragments and the main-pass shading and color-bandwidth work they would have caused.
+
+``bgfx::depth_prepass::Mode::Auto`` uses enable/disable ratio thresholds, an absolute net-benefit threshold, and a consecutive-frame debounce. Incompatible prepass/main-pass depth state, zero overdraw, and fully transparent frames disable the prepass immediately. The latest 64 records are available from the context controller; ``formatRecord`` renders the full decision basis for logging or profiling.
+
 API thread and render thread
 -----------------------------
 

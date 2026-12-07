@@ -5,6 +5,7 @@
 
 #include "bgfx.cpp"
 #include "debug_renderdoc.cpp"
+#include "depth_prepass.cpp"
 #include "dxgi.cpp"
 #include "glcontext_egl.cpp"
 #include "glcontext_wgl.cpp"

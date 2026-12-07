@@ -21,6 +21,7 @@
 #endif // BX_CONFIG_DEBUG
 
 #include <bgfx/bgfx.h>
+#include <bgfx/depth_prepass.h>
 #include "config.h"
 
 #include <inttypes.h>
@@ -9329,6 +9330,10 @@ namespace bgfx
 		uint32_t m_viewObserve;
 
 		UniformCache m_uniformCache;
+
+		depth_prepass::Controller m_depthPrepass;
+		depth_prepass::FrameInput m_depthPrepassInput;
+		bool m_depthPrepassInputSet = false;
 
 		float m_clearColor[BGFX_CONFIG_MAX_COLOR_PALETTE][4];
 
