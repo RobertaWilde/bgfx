@@ -11,3 +11,4 @@
 .idea
 tags
 *.pyc
+tests/bloom/bloom_check

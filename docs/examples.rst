@@ -575,7 +575,10 @@ Reference(s):
 `38-bloom <https://github.com/bkaradzic/bgfx/tree/master/examples/38-bloom>`__
 ------------------------------------------------------------------------------
 
-Bloom.
+Luminance-threshold bloom with a normalized multi-level downsample chain. The
+settings panel shows the level -> resolution -> weight -> energy table, the
+normalized sums, and the summed GPU time of the bloom views against the 4K
+2 ms budget.
 
 Reference(s):
  - `Next Generation Post Processing in Call of Duty: Advanced Warfare <http://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare>`__.

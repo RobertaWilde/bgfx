@@ -293,3 +293,19 @@ Miscellaneous
 ``BGFX_CONFIG_DRAW_INDIRECT_STRIDE`` - Stride in bytes of each draw indirect command. Fixed at 32 bytes. Not configurable.
 
 ``BGFX_CONFIG_PREFER_DISCRETE_GPU`` - On laptops with integrated and discrete GPU, prefer selection of the discrete GPU (NVIDIA and AMD). Default is 1 on Windows, 0 elsewhere.
+
+Bloom planning
+^^^^^^^^^^^^^^
+
+``include/bgfx/bloom.h`` provides a renderer-independent bloom planner. The
+planner builds a level table with columns for level, resolution, configured
+weight, normalized weight, and expected energy contribution. Level zero is a
+half-resolution bright-pass extraction; every following level halves both
+dimensions and never becomes zero-sized.
+
+Weights are normalized by their sum before any level is composited. The
+all-zero case is valid and produces a disabled bloom no-op without a division
+by zero. ``validatePlan()`` checks the normalized weight and energy sums,
+while ``validateEnergy()`` compares the weighted level means against the
+extracted source mean. ``kFrameBudgetMs`` is the 2 ms per-frame budget used by
+``examples/38-bloom`` for its 4K GPU timing display.

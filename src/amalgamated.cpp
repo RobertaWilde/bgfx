@@ -27,3 +27,4 @@
 #include "shader.cpp"
 #include "topology.cpp"
 #include "vertexlayout.cpp"
+#include "bloom.cpp"
