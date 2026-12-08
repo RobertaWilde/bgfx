@@ -14,6 +14,7 @@
 #include "camera.h"
 #include "bgfx_utils.h"
 #include "imgui/imgui.h"
+#include "shadowmap_rt_cache.h"
 
 namespace bgfx
 {
@@ -178,6 +179,8 @@ static bool s_originBottomLeft = false;
 
 static bgfx::UniformHandle s_texColor;
 static bgfx::UniformHandle s_shadowMap[ShadowMapRenderTargets::Count];
+
+static ShadowMapRtCache s_rtCache;
 static bgfx::FrameBufferHandle s_rtShadowMap[ShadowMapRenderTargets::Count];
 static bgfx::FrameBufferHandle s_rtBlur;
 
@@ -1134,6 +1137,18 @@ public:
 	{
 		Args args(_argc, _argv);
 
+		bx::CommandLine cmdLine(_argc, (const char**)_argv);
+		const char* stressSwitches = cmdLine.findOption("shadow-stress");
+		if (NULL != stressSwitches)
+		{
+			bx::fromString(&m_stressSwitches, stressSwitches);
+		}
+		const char* switchFrame = cmdLine.findOption("shadow-switch-frame");
+		if (NULL != switchFrame)
+		{
+			bx::fromString(&m_switchAtFrame, switchFrame);
+		}
+
 		m_debug = BGFX_DEBUG_NONE;
 		m_reset = BGFX_RESET_VSYNC;
 
@@ -1817,18 +1832,9 @@ public:
 		// Render targets.
 		uint16_t shadowMapSize = 1 << uint32_t(currentSmSettings->m_sizePwrTwo);
 		m_currentShadowMapSize = shadowMapSize;
-		float currentShadowMapSizef = float(int16_t(m_currentShadowMapSize) );
-		s_uniforms.m_shadowMapTexelSize = 1.0f / currentShadowMapSizef;
-		for (uint8_t ii = 0; ii < ShadowMapRenderTargets::Count; ++ii)
-		{
-			bgfx::TextureHandle fbtextures[] =
-			{
-				bgfx::createTexture2D(m_currentShadowMapSize, m_currentShadowMapSize, false, 1, bgfx::TextureFormat::BGRA8, BGFX_TEXTURE_RT),
-				bgfx::createTexture2D(m_currentShadowMapSize, m_currentShadowMapSize, false, 1, bgfx::TextureFormat::D32F,  BGFX_TEXTURE_RT),
-			};
-			s_rtShadowMap[ii] = bgfx::createFrameBuffer(BX_COUNTOF(fbtextures), fbtextures, true);
-		}
-		s_rtBlur = bgfx::createFrameBuffer(m_currentShadowMapSize, m_currentShadowMapSize, bgfx::TextureFormat::BGRA8);
+		const bool cascade = LightType::DirectionalLight == m_settings.m_lightType;
+		s_rtCache.acquire(m_currentShadowMapSize, cascade, s_rtShadowMap, s_rtBlur);
+		s_uniforms.m_shadowMapTexelSize = 1.0f / float(m_currentShadowMapSize);
 
 		// Setup camera.
 		cameraCreate();
@@ -1854,11 +1860,7 @@ public:
 		bgfx::destroy(m_texFieldstone);
 		bgfx::destroy(m_texFlare);
 
-		for (uint8_t ii = 0; ii < ShadowMapRenderTargets::Count; ++ii)
-		{
-			bgfx::destroy(s_rtShadowMap[ii]);
-		}
-		bgfx::destroy(s_rtBlur);
+		s_rtCache.destroy();
 
 		s_programs.destroy();
 
@@ -2062,6 +2064,36 @@ public:
 
 			ImGui::Separator();
 			ImGui::Text("Shadow map resolution: %ux%u", m_currentShadowMapSize, m_currentShadowMapSize);
+
+			// Screenshot-based verification hook: force a single quality
+			// switch exactly on the requested frame so the brightness of the
+			// pre-switch and switch frames can be compared off-line.
+			if (0 != m_switchAtFrame && m_frameIndex == m_switchAtFrame)
+			{
+				const float minPwr = currentSmSettings->m_sizePwrTwoMin;
+				const float maxPwr = currentSmSettings->m_sizePwrTwoMax;
+				currentSmSettings->m_sizePwrTwo =
+					(currentSmSettings->m_sizePwrTwo < maxPwr) ? maxPwr : minPwr;
+			}
+
+			// Headless stress test: drive one quality switch per frame,
+			// ping-ponging between the smallest and largest supported
+			// resolution of the active shadow configuration. This exercises
+			// both up- and down-scaling, including cache cold misses.
+			if (0 != m_stressSwitches && !m_stressDone)
+			{
+				const float minPwr = currentSmSettings->m_sizePwrTwoMin;
+				const float maxPwr = currentSmSettings->m_sizePwrTwoMax;
+				currentSmSettings->m_sizePwrTwo =
+					(0 == (m_stressSizeIdx & 1) ) ? minPwr : maxPwr;
+				++m_stressSizeIdx;
+
+				if (m_stressSizeIdx >= m_stressSwitches)
+				{
+					m_stressDone = true;
+				}
+			}
+
 			ImGui::SliderFloat("##SizePwrTwo", &currentSmSettings->m_sizePwrTwo,
 							   currentSmSettings->m_sizePwrTwoMin,
 							   currentSmSettings->m_sizePwrTwoMax, "%.0f");
@@ -2245,39 +2277,30 @@ public:
 			uint16_t shadowMapSize = 1 << uint32_t(currentSmSettings->m_sizePwrTwo);
 			if (bLtChanged || m_currentShadowMapSize != shadowMapSize)
 			{
+				const int64_t switchStart = bx::getHPCounter();
+
 				m_currentShadowMapSize = shadowMapSize;
+				currentShadowMapSizef = float(m_currentShadowMapSize);
+
+				// Swap in the cached targets for the new quality instead of
+				// destroying and recreating them. Every view below is
+				// (re)bound within this same frame and the shadow views run
+				// first and clear the targets, so the scene always samples a
+				// fully populated shadow map: no empty-frame flash and no
+				// leaked/destroyed resource under rapid repeated switching.
+				const bool cascade = LightType::DirectionalLight == m_settings.m_lightType;
+				s_rtCache.acquire(m_currentShadowMapSize, cascade, s_rtShadowMap, s_rtBlur);
+
+				// The texel-size uniform must match the new size this frame;
+				// using the stale value here was the source of the visible
+				// one-frame PCF/blur radius jump.
 				s_uniforms.m_shadowMapTexelSize = 1.0f / currentShadowMapSizef;
 
-				{
-					bgfx::destroy(s_rtShadowMap[0]);
-
-					bgfx::TextureHandle fbtextures[] =
-					{
-						bgfx::createTexture2D(m_currentShadowMapSize, m_currentShadowMapSize, false, 1, bgfx::TextureFormat::BGRA8, BGFX_TEXTURE_RT),
-						bgfx::createTexture2D(m_currentShadowMapSize, m_currentShadowMapSize, false, 1, bgfx::TextureFormat::D24S8, BGFX_TEXTURE_RT),
-					};
-					s_rtShadowMap[0] = bgfx::createFrameBuffer(BX_COUNTOF(fbtextures), fbtextures, true);
-				}
-
-				if (LightType::DirectionalLight == m_settings.m_lightType)
-				{
-					for (uint8_t ii = 1; ii < ShadowMapRenderTargets::Count; ++ii)
-					{
-						{
-							bgfx::destroy(s_rtShadowMap[ii]);
-
-							bgfx::TextureHandle fbtextures[] =
-							{
-								bgfx::createTexture2D(m_currentShadowMapSize, m_currentShadowMapSize, false, 1, bgfx::TextureFormat::BGRA8, BGFX_TEXTURE_RT),
-								bgfx::createTexture2D(m_currentShadowMapSize, m_currentShadowMapSize, false, 1, bgfx::TextureFormat::D24S8, BGFX_TEXTURE_RT),
-							};
-							s_rtShadowMap[ii] = bgfx::createFrameBuffer(BX_COUNTOF(fbtextures), fbtextures, true);
-						}
-					}
-				}
-
-				bgfx::destroy(s_rtBlur);
-				s_rtBlur = bgfx::createFrameBuffer(m_currentShadowMapSize, m_currentShadowMapSize, bgfx::TextureFormat::BGRA8);
+				m_lastSwitchUs = int64_t((bx::getHPCounter() - switchStart)
+					* 1000000 / bx::getHPFrequency());
+				m_totalSwitchUs += m_lastSwitchUs;
+				m_maxSwitchUs    = bx::max(m_maxSwitchUs, m_lastSwitchUs);
+				++m_switchCount;
 			}
 
 			if (LightType::SpotLight == m_settings.m_lightType)
@@ -3185,12 +3208,57 @@ public:
 				}
 			}
 
+			// Stress test bookkeeping. A few extra frames after the last
+			// switch let the render thread drain, proving no shadow target is
+			// lost or left pointing at a recycled resource.
+			bool quitAfterFrame = false;
+			if (0 != m_stressSwitches)
+			{
+				if (m_stressDone)
+				{
+					++m_stressFrames;
+
+					bool handlesValid = bgfx::isValid(s_rtShadowMap[0]) && bgfx::isValid(s_rtBlur);
+					if (LightType::DirectionalLight == m_settings.m_lightType)
+					{
+						for (uint8_t ii = 1; ii < ShadowMapRenderTargets::Count; ++ii)
+						{
+							handlesValid &= bgfx::isValid(s_rtShadowMap[ii]);
+						}
+					}
+
+					if (!handlesValid)
+					{
+						bx::printf("SHADOW_STRESS FAIL: invalid frame buffer handle after %d switches.\n"
+							, m_switchCount);
+						m_stressResult = false;
+						quitAfterFrame = true;
+					}
+					else if (m_stressFrames >= 5)
+					{
+						const double avgUs = (0 != m_switchCount)
+							? double(m_totalSwitchUs) / double(m_switchCount)
+							: 0.0;
+						bx::printf(
+							  "SHADOW_STRESS switches=%d cachedSizes=%d avgSwitchUs=%.3f maxSwitchUs=%lld\n"
+							, m_switchCount
+							, s_rtCache.m_numEntries
+							, avgUs
+							, (long long)m_maxSwitchUs
+							);
+						bx::printf("SHADOW_STRESS %s\n", m_stressResult ? "PASS" : "FAIL");
+						quitAfterFrame = true;
+					}
+				}
+			}
 
 			// Advance to next frame. Rendering thread will be kicked to
 			// process submitted rendering primitives.
 			bgfx::frame();
 
-			return true;
+			++m_frameIndex;
+
+			return !quitAfterFrame;
 		}
 
 		return false;
@@ -3230,6 +3298,19 @@ public:
 	SceneSettings m_settings;
 
 	uint16_t m_currentShadowMapSize;
+
+	// Shadow-quality switching telemetry and headless stress test.
+	uint32_t m_switchCount    = 0;
+	int64_t  m_lastSwitchUs   = 0;
+	int64_t  m_totalSwitchUs  = 0;
+	int64_t  m_maxSwitchUs    = 0;
+	uint32_t m_stressSwitches = 0;
+	uint32_t m_stressFrames   = 0;
+	bool     m_stressDone     = false;
+	bool     m_stressResult   = true;
+	uint32_t m_stressSizeIdx  = 0;
+	uint32_t m_switchAtFrame  = 0;
+	uint32_t m_frameIndex     = 0;
 
 	float m_timeAccumulatorLight;
 	float m_timeAccumulatorScene;

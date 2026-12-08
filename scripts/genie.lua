@@ -600,6 +600,10 @@ or _OPTIONS["with-combined-examples"] then
 		exampleProject(false, true,  "50-headless")   -- 50-headless is not tested with emscripten
 	end
 
+	-- Headless shadow-quality switching stress test (no-op renderer, so it
+	-- runs in CI without a GPU or window).
+	exampleProject(false, true, "16-shadowmaps-stress")
+
 	-- C99 source doesn't compile under WinRT settings
 	if not premake.vstudio.iswinrt() then
 		exampleProject(false, false, "25-c99")
