@@ -1,0 +1,17 @@
+BackgroundTransform tests: full-one-hour-frames profile
+rotation[slow]: frames=216000 step=0.000833333 refMax=1.788e-07 deltaMax=1.044e-04 firstHalf=1.788e-07 secondHalf=1.788e-07
+rotation[fast]: frames=3600 step=0.250000000 refMax=1.788e-07 deltaMax=3.955e-07 firstHalf=1.788e-07 secondHalf=1.788e-07
+adversarial[nan-quaternion]: flags=0x00000a01 warning="invalid quaternion; using last valid orientation"
+adversarial[inf-quaternion]: flags=0x00000e01 warning="invalid quaternion; using last valid orientation"
+adversarial[zero-quaternion]: flags=0x00000e01 warning="invalid quaternion; using last valid orientation"
+adversarial[extreme-scale]: flags=0x00000804 warning="scale clamped to supported range"
+adversarial[tiny-and-zero-scale]: flags=0x00000806 warning="invalid scale; using safe unit scale"
+adversarial[non-finite-scale]: flags=0x00000802 warning="invalid scale; using safe unit scale"
+adversarial[zero-fov]: flags=0x00000c08 warning="invalid FOV; using 60 degree default"
+adversarial[negative-fov]: flags=0x00000c08 warning="invalid FOV; using 60 degree default"
+adversarial[nan-fov]: flags=0x00000c08 warning="invalid FOV; using 60 degree default"
+adversarial[inf-fov]: flags=0x00000c08 warning="invalid FOV; using 60 degree default"
+adversarial[zero-aspect]: flags=0x00000c20 warning="invalid aspect; using 16:9 default"
+adversarial[bad-planes]: flags=0x00000c80 warning="invalid near/far plane; using safe projection"
+concurrency: frames=216000 readers=8 readerFailures=0 checksum=674959130159 cache=64/64
+BackgroundTransform: RESULT: PASS

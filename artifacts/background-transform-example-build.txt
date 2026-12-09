@@ -1,0 +1,14 @@
+make: Entering directory '/home/dev/feedback/uid74599/.build/projects/gmake-linux-gcc'
+==== Building bx (release64) ====
+==== Building example-glue (release64) ====
+==== Building bgfx (release64) ====
+==== Building example-common (release64) ====
+==== Building bimg_decode (release64) ====
+==== Building bimg (release64) ====
+background_transform.cpp
+Archiving example-common
+==== Building example-36-sky (release64) ====
+Linking example-36-sky
+Running post-build commands
+Stripping symbols.
+make: Leaving directory '/home/dev/feedback/uid74599/.build/projects/gmake-linux-gcc'

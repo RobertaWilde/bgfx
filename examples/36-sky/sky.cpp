@@ -52,12 +52,17 @@
 #include "bgfx_utils.h"
 #include "imgui/imgui.h"
 #include "camera.h"
+#include "background_transform.h"
+
+#include <cstring>
 
 #include <bx/array.h>
 #include <bx/sort.h>
 
 namespace
 {
+constexpr uint16_t kBackgroundViewId = 1;
+
 // Represents color. Color-space depends on context.
 // In the code below, used to represent color in XYZ, and RGB color-space
 typedef bx::Vec3 Color;
@@ -388,12 +393,12 @@ struct ProceduralSky
 		bgfx::destroy(m_skyProgram_colorBandingFix);
 	}
 
-	void draw()
+	void draw(uint16_t _viewId = 0)
 	{
 		bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_DEPTH_TEST_EQUAL);
 		bgfx::setIndexBuffer(m_ibh);
 		bgfx::setVertexBuffer(0, m_vbh);
-		bgfx::submit(0, m_preventBanding ? m_skyProgram_colorBandingFix : m_skyProgram);
+		bgfx::submit(_viewId, m_preventBanding ? m_skyProgram_colorBandingFix : m_skyProgram);
 	}
 
 	bgfx::VertexBufferHandle m_vbh;
@@ -443,6 +448,7 @@ public:
 			, 1.0f
 			, 0
 			);
+		bgfx::setViewClear(kBackgroundViewId, BGFX_CLEAR_NONE);
 
 		m_sunLuminanceXYZ.SetMap(bx::ArrayViewT<ColorKey>(sunLuminanceXYZTable) );
 		m_skyLuminanceXYZ.SetMap(bx::ArrayViewT<ColorKey>(skyLuminanceXYZTable) );
@@ -588,6 +594,28 @@ public:
 
 			bgfx::setViewTransform(0, view, proj);
 
+			float orientationQuaternion[4];
+			cameraGetOrientationQuaternion(orientationQuaternion);
+
+			background_transform::BackgroundTransformComponent::Input backgroundInput{};
+			backgroundInput.cameraId = 1;
+			std::memcpy(backgroundInput.quaternion, orientationQuaternion, sizeof(orientationQuaternion));
+			backgroundInput.fovYDegrees = 60.0f;
+			backgroundInput.aspect = float(m_width) / float(m_height);
+			backgroundInput.nearPlane = 0.1f;
+			backgroundInput.farPlane = 2000.0f;
+			backgroundInput.homogeneousDepth = bgfx::getCaps()->homogeneousDepth ? 1 : 0;
+
+			background_transform::BackgroundTransformComponent::Output backgroundOutput{};
+			m_backgroundTransform.update(backgroundInput, backgroundOutput);
+
+			bgfx::setViewRect(kBackgroundViewId, 0, 0, uint16_t(m_width), uint16_t(m_height));
+			bgfx::setViewTransform(
+				kBackgroundViewId
+				, backgroundOutput.matrix
+				, backgroundOutput.projection
+				);
+
 			Color sunLuminanceXYZ = m_sunLuminanceXYZ.GetValue(m_time);
 			Color sunLuminanceRGB = xyzToRgb(sunLuminanceXYZ);
 
@@ -610,7 +638,7 @@ public:
 			bgfx::setTexture(0, s_texLightmap, m_lightmapTexture);
 			meshSubmit(m_mesh, 0, m_landscapeProgram, NULL);
 
-			m_sky.draw();
+			m_sky.draw(kBackgroundViewId);
 
 			bgfx::frame();
 
@@ -644,6 +672,7 @@ public:
 	bgfx::UniformHandle u_perezCoeff;
 
 	ProceduralSky m_sky;
+	background_transform::BackgroundTransformComponent m_backgroundTransform;
 	SunController m_sun;
 
 	DynamicValueController m_sunLuminanceXYZ;

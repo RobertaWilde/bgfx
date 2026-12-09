@@ -36,6 +36,10 @@ void cameraSetKeyState(uint8_t _key, bool _down);
 ///
 void cameraGetViewMtx(float* _viewMtx);
 
+/// Returns the quaternion whose bx::mtxFromQuaternion() rotation matches the
+/// rotation part of cameraGetViewMtx(). Layout is x, y, z, w.
+void cameraGetOrientationQuaternion(float* _quaternion);
+
 ///
 bx::Vec3 cameraGetPosition();
 

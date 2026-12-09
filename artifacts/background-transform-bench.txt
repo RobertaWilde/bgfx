@@ -1,0 +1,7 @@
+background-transform-bench: calls=300000 rounds=9
+component:        median=46.706 ns/call (min=46.513 max=47.253)
+direct-reference: median=34.659 ns/call ratio=1.3476
+existing-sky-path:median=39.301 ns/call ratio=1.1884 limit=1.05
+sink=14373390761540879471
+budget: one component call=0.000047 ms; 60 FPS frame share=0.000280%; budget headroom=356840.6x
+BackgroundTransformBench: RESULT: MEASURED PASS

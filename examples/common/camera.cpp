@@ -247,6 +247,18 @@ struct Camera
 		bx::mtxLookAt(_viewMtx, bx::load<bx::Vec3>(&m_eye.x), bx::load<bx::Vec3>(&m_at.x), bx::load<bx::Vec3>(&m_up.x) );
 	}
 
+	void getOrientationQuaternion(float* _quaternion) const
+	{
+		const bx::Quaternion yaw = bx::rotateY(m_horizontalAngle);
+		const bx::Quaternion pitch = bx::rotateX(-m_verticalAngle);
+		const bx::Quaternion orientation = bx::mul(yaw, pitch);
+
+		_quaternion[0] = orientation.x;
+		_quaternion[1] = orientation.y;
+		_quaternion[2] = orientation.z;
+		_quaternion[3] = orientation.w;
+	}
+
 	void setPosition(const bx::Vec3& _pos)
 	{
 		m_eye = _pos;
@@ -315,6 +327,11 @@ void cameraSetKeyState(uint8_t _key, bool _down)
 void cameraGetViewMtx(float* _viewMtx)
 {
 	s_camera->getViewMtx(_viewMtx);
+}
+
+void cameraGetOrientationQuaternion(float* _quaternion)
+{
+	s_camera->getOrientationQuaternion(_quaternion);
 }
 
 bx::Vec3 cameraGetPosition()

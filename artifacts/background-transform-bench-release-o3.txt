@@ -1,0 +1,22 @@
+command: g++ -std=c++20 -O3 -msse4.2 -fno-rtti -fno-exceptions
+background-transform-bench: calls=300000 rounds=9
+component:        median=43.412 ns/call (min=42.978 max=45.629)
+direct-reference: median=30.335 ns/call ratio=1.4311
+existing-sky-path:median=34.278 ns/call ratio=1.2665 limit=1.05
+sink=14373390761540879471
+budget: one component call=0.000043 ms; 60 FPS frame share=0.000260%; budget headroom=383918.1x
+BackgroundTransformBench: RESULT: MEASURED PASS
+background-transform-bench: calls=300000 rounds=9
+component:        median=43.179 ns/call (min=43.049 max=45.307)
+direct-reference: median=30.059 ns/call ratio=1.4365
+existing-sky-path:median=34.170 ns/call ratio=1.2637 limit=1.05
+sink=14373390761540879471
+budget: one component call=0.000043 ms; 60 FPS frame share=0.000259%; budget headroom=385991.0x
+BackgroundTransformBench: RESULT: MEASURED PASS
+background-transform-bench: calls=300000 rounds=9
+component:        median=43.347 ns/call (min=43.147 max=45.910)
+direct-reference: median=30.065 ns/call ratio=1.4418
+existing-sky-path:median=34.104 ns/call ratio=1.2710 limit=1.05
+sink=14373390761540879471
+budget: one component call=0.000043 ms; 60 FPS frame share=0.000260%; budget headroom=384494.9x
+BackgroundTransformBench: RESULT: MEASURED PASS
