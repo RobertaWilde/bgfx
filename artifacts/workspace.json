@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid74552",
+  "B": "/home/dev/feedback/uid74552",
+  "sha": "7341bc5bf4e893f983ea6d2b5d0292af69380fc9",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "bkaradzic",
+    "repo": "bgfx",
+    "sha": "7341bc5bf4e893f983ea6d2b5d0292af69380fc9"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "bgfx",
+    "cloneUrl": "https://github.com/RobertaWilde/bgfx.git"
+  },
+  "at": "2026-12-08T23:37:12.938Z"
+}
