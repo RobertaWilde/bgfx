@@ -6,6 +6,9 @@
 #include "common.h"
 #include "bgfx_utils.h"
 #include "imgui/imgui.h"
+#include "instance_rotation.h"
+
+#include <vector>
 
 namespace
 {
@@ -76,8 +79,10 @@ public:
 		m_debug  = BGFX_DEBUG_TEXT;
 		m_reset  = BGFX_RESET_VSYNC;
 		m_useInstancing    = true;
+		m_useFlipFreeInterp = true;
 		m_lastFrameMissing = 0;
 		m_sideSize         = 11;
+		m_rotationKeySide  = 0;
 
 		bgfx::Init init;
 		init.type     = args.m_type;
@@ -175,6 +180,7 @@ public:
 			ImGui::Text("%d draw calls", bgfx::getStats()->numDraw);
 
 			ImGui::Checkbox("Use Instancing", &m_useInstancing);
+			ImGui::Checkbox("Flip-free rotation interp", &m_useFlipFreeInterp);
 
 			ImGui::Text("Grid Side Size:");
 			ImGui::SliderInt("##size", (int*)&m_sideSize, 1, 512);
@@ -218,6 +224,35 @@ public:
 
 			m_lastFrameMissing = 0;
 
+			const float interpU = instrot::smoothCycle(time, 0.35f);
+
+			if (m_useFlipFreeInterp && m_rotationKeySide != m_sideSize)
+			{
+				m_rotationKeySide = m_sideSize;
+				m_rotationKeys.resize(size_t(m_sideSize) * size_t(m_sideSize) );
+
+				for (uint32_t yy = 0; yy < m_sideSize; ++yy)
+				{
+					for (uint32_t xx = 0; xx < m_sideSize; ++xx)
+					{
+						RotationKey& key = m_rotationKeys[size_t(yy) * m_sideSize + xx];
+						key.m_angleX0 = float(xx) * 0.21f + 0.6f;
+						key.m_angleY0 = float(yy) * 0.37f + 0.3f;
+
+						float deltaX = instrot::PI_F * (0.9f + 0.2f * float(xx % 7u) / 7.0f);
+						float deltaY = instrot::PI_F * (0.8f + 0.3f * float(yy % 5u) / 5.0f);
+
+						// Store the unwrapped shortest-arc delta so the per-frame
+						// loop is a plain multiply-add with no wrap branch.
+						if (deltaX > instrot::PI_F) { deltaX -= instrot::TWO_PI_F; }
+						if (deltaY > instrot::PI_F) { deltaY -= instrot::TWO_PI_F; }
+
+						key.m_deltaX = deltaX;
+						key.m_deltaY = deltaY;
+					}
+				}
+			}
+
 			if (m_useInstancing)
 			{
 				// 80 bytes stride = 64 bytes for 4x4 matrix + 16 bytes for RGBA color.
@@ -242,7 +277,7 @@ public:
 					uint32_t xx = ii % m_sideSize;
 
 					float* mtx = (float*)data;
-					bx::mtxRotateXY(mtx, time + xx * 0.21f, time + yy * 0.37f);
+					writeInstanceRotation(mtx, ii, xx, yy, time, interpU);
 					mtx[12] = -15.0f + float(xx) * 3.0f;
 					mtx[13] = -15.0f + float(yy) * 3.0f;
 					mtx[14] = 0.0f;
@@ -277,7 +312,8 @@ public:
 					for (uint32_t xx = 0; xx < m_sideSize; ++xx)
 					{
 						float mtx[16];
-						bx::mtxRotateXY(mtx, time + xx * 0.21f, time + yy * 0.37f);
+						writeInstanceRotation(
+							mtx, yy * m_sideSize + xx, xx, yy, time, interpU);
 						mtx[12] = -15.0f + float(xx) * 3.0f;
 						mtx[13] = -15.0f + float(yy) * 3.0f;
 						mtx[14] = 0.0f;
@@ -308,6 +344,33 @@ public:
 		return false;
 	}
 
+	void writeInstanceRotation(
+		float* _mtx,
+		uint32_t _index,
+		uint32_t _xx,
+		uint32_t _yy,
+		float _time,
+		float _interpU) const
+	{
+		if (m_useFlipFreeInterp)
+		{
+			const RotationKey& key = m_rotationKeys[_index];
+			instrot::mtxRotateXY(
+				_mtx
+				, key.m_angleX0 + key.m_deltaX * _interpU
+				, key.m_angleY0 + key.m_deltaY * _interpU
+				);
+		}
+		else
+		{
+			bx::mtxRotateXY(
+				_mtx
+				, _time + float(_xx) * 0.21f
+				, _time + float(_yy) * 0.37f
+				);
+		}
+	}
+
 	entry::MouseState m_mouseState;
 
 	uint32_t m_width;
@@ -315,8 +378,20 @@ public:
 	uint32_t m_debug;
 	uint32_t m_reset;
 	bool     m_useInstancing;
+	bool     m_useFlipFreeInterp;
 	uint32_t m_lastFrameMissing;
 	uint32_t m_sideSize;
+
+	struct RotationKey
+	{
+		float m_angleX0;
+		float m_deltaX;
+		float m_angleY0;
+		float m_deltaY;
+	};
+
+	std::vector<RotationKey> m_rotationKeys;
+	uint32_t m_rotationKeySide;
 
 	bgfx::VertexBufferHandle m_vbh;
 	bgfx::IndexBufferHandle  m_ibh;
