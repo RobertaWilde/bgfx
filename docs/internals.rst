@@ -112,6 +112,37 @@ Each of the two ``Frame`` objects owns its own transient vertex buffer and trans
 
 The minimum size of transient buffers can be configured via ``Limits.minTransientVbSize`` and ``Limits.minTransientIbSize`` in ``bgfx::Init``. Buffers start at this size, grow on demand, and shrink back when they aren't used.
 
+Vertex buffer alignment validation
+---------------------------------
+
+``include/bgfx/vertex_buffer_alignment.h`` provides a renderer-callable
+validator for vertex stream descriptors. It checks the requested byte range
+against the declared buffer size, verifies power-of-two base and first-vertex
+alignment, resolves ``UINT32_MAX`` counts to the remaining capacity, and
+supports multiple interleaved streams without copying vertex contents.
+
+The stateless ``bgfx::validateVertexBuffer`` / ``bgfx::validateVertexBufferStreams``
+entry points are suitable for the draw-submission hot path. They use
+overflow-safe 32-bit range checks and return a status plus the failing stream,
+first byte, and required end byte. A non-``Ok`` result lets the renderer reject
+or drop the draw before it reaches the backend.
+
+For descriptors updated concurrently, ``bgfx::VertexBufferAlignmentValidator``
+owns a fixed table of at most 16 streams. Updates and validation are protected
+by an internal mutex; validation copies descriptor metadata only and never
+reads or copies buffer contents. The bounded temporary footprint is exposed as
+``VertexBufferAlignmentValidator::kMaxTemporaryBytes``.
+
+The standalone regression suite and overhead gate live in
+``tests/vertex_buffer_alignment``:
+
+.. code-block:: sh
+
+    make -C tests/vertex_buffer_alignment test
+    make -C tests/vertex_buffer_alignment perf
+    make -C tests/vertex_buffer_alignment asan
+    make -C tests/vertex_buffer_alignment tsan
+
 Customization
 -------------
 
