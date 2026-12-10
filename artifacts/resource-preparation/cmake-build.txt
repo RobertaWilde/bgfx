@@ -1,0 +1,12 @@
+[ 33%] Building CXX object CMakeFiles/resource_preparation_bench.dir/benchmark_resource_preparation.cpp.o
+[ 33%] Building CXX object CMakeFiles/resource_preparation_tests.dir/home/dev/feedback/uid80370/examples/common/resource_preparation.cpp.o
+[ 33%] Building CXX object CMakeFiles/resource_preparation_bench.dir/home/dev/feedback/uid80370/examples/common/resource_preparation.cpp.o
+[ 44%] Building CXX object CMakeFiles/resource_race_repro.dir/race_repro.cpp.o
+[ 55%] Building CXX object CMakeFiles/resource_preparation_tests.dir/test_resource_preparation.cpp.o
+[ 66%] Building CXX object CMakeFiles/resource_race_repro.dir/home/dev/feedback/uid80370/examples/common/resource_preparation.cpp.o
+[ 77%] Linking CXX executable resource_preparation_bench
+[ 88%] Linking CXX executable resource_race_repro
+[ 88%] Built target resource_preparation_bench
+[ 88%] Built target resource_race_repro
+[100%] Linking CXX executable resource_preparation_tests
+[100%] Built target resource_preparation_tests

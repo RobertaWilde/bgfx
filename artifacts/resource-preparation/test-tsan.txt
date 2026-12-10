@@ -1,0 +1,20 @@
+Resource preparation tests: profile=full
+[test] every-resource-kind-and-lease-lifetime ... OK (0.273497 ms)
+[test] 100000-resources-64-threads-exact ...   stress: count=100000 threads=64 rounds=3 median_prepare_ms=91.5926 mismatches=0
+OK (1096.26 ms)
+[test] cancellation-mid-preparation ...   cancellation: requested=100000 succeeded=5070 status=cancelled
+OK (422.337 ms)
+[test] released-resources-identify-kind ... OK (3.34442 ms)
+[test] concurrent-early-release ...   concurrent-release round=0 status=resource-released released=13238
+  concurrent-release round=1 status=resource-released released=14198
+  concurrent-release round=2 status=resource-released released=14328
+  concurrent-release round=3 status=resource-released released=14301
+  concurrent-release round=4 status=resource-released released=14329
+OK (943.204 ms)
+[test] verification-gate-has-teeth ... OK (0.362669 ms)
+[test] repeated-recycle-and-frame-consumption ...   recycle: cycles=500 resources_per_cycle=256 final_live=0 frame_sink=3038658810866305316
+OK (852.764 ms)
+[test] large-batch-frame-p99-consumption ...   frame-consume: count=100000 frames=300 p50_ns=2.75643e+06 p99_ns=4.06876e+06 sink=11452013843353235652
+OK (1226.8 ms)
+checks=129783 failures=0
+RESOURCE_PREPARATION_TESTS: RESULT: PASS

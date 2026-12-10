@@ -1,0 +1,12 @@
+Resource preparation benchmark: count=100000 threads=64 rounds=21 payload_bytes=128 frames=501 profile=full
+prep scenario=safe-disjoint-chunks ok=1 median_ns=4.96869e+06 p99_ns=1.00854e+07 min_ns=4.18683e+06 max_ns=1.10193e+07 peak_rss_kb=43052 mismatch=0 legacy_corrupt_total=0
+prep scenario=serial-direct ok=1 median_ns=1.26017e+07 p99_ns=1.75754e+07 min_ns=1.22129e+07 max_ns=1.84255e+07 peak_rss_kb=42284 mismatch=0 legacy_corrupt_total=0
+prep scenario=legacy-shared-block ok=1 median_ns=3.40972e+07 p99_ns=4.06514e+07 min_ns=2.78774e+07 max_ns=4.09684e+07 peak_rss_kb=41364 mismatch=0 legacy_corrupt_total=805703
+GATE preparation_time_median safe/legacy ratio=0.145721 limit=1.15 pass=1
+GATE preparation_time_p99 safe/legacy ratio=0.248094 limit=1.15 reported_only=1
+GATE preparation_time_median safe/serial ratio=0.394286 reference_only limit=1.15 ratio=0.394286
+GATE memory_peak_rss safe/legacy ratio=1.04081 limit=1.20 pass=1 safe_rss_kb=43052 legacy_rss_kb=41364
+FRAME safe p50_ns=755619 p99_ns=2.53919e+06 sink=17227344998954013833
+FRAME legacy p50_ns=617886 p99_ns=4.44292e+06 sink=17227344998954013833
+GATE frame_p99 safe/legacy ratio=0.571513 limit=1.20 pass=1
+RESOURCE_PREPARATION_BENCH: RESULT: PASS

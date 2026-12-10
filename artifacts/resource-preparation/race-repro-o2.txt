@@ -1,0 +1,22 @@
+race-repro round=0 corrupt_descriptors=4887
+race-repro round=1 corrupt_descriptors=4909
+race-repro round=2 corrupt_descriptors=4945
+race-repro round=3 corrupt_descriptors=4948
+race-repro round=4 corrupt_descriptors=4920
+race-repro round=5 corrupt_descriptors=4910
+race-repro round=6 corrupt_descriptors=4884
+race-repro round=7 corrupt_descriptors=4838
+race-repro round=8 corrupt_descriptors=4893
+race-repro round=9 corrupt_descriptors=4905
+race-repro round=10 corrupt_descriptors=4932
+race-repro round=11 corrupt_descriptors=4908
+race-repro round=12 corrupt_descriptors=4782
+race-repro round=13 corrupt_descriptors=4793
+race-repro round=14 corrupt_descriptors=4910
+race-repro round=15 corrupt_descriptors=4806
+race-repro round=16 corrupt_descriptors=4913
+race-repro round=17 corrupt_descriptors=4891
+race-repro round=18 corrupt_descriptors=4898
+race-repro round=19 corrupt_descriptors=4892
+LEGACY_SHARED_WRITE_REPRO: count=5000 threads=64 rounds=20 corrupted_total=97764
+LEGACY_SHARED_WRITE_REPRO: DETECTED_TORN_DESCRIPTORS

@@ -1,0 +1,13 @@
+Test project /tmp/uid80370-resource-preparation/cmake
+    Start 1: resource_preparation_quick
+1/4 Test #1: resource_preparation_quick .........   Passed    0.14 sec
+    Start 2: resource_preparation_bench_quick
+2/4 Test #2: resource_preparation_bench_quick ...   Passed    0.08 sec
+    Start 3: resource_race_repro
+3/4 Test #3: resource_race_repro ................   Passed    0.02 sec
+    Start 4: resource_preparation_soak_smoke
+4/4 Test #4: resource_preparation_soak_smoke ....   Passed    2.15 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   2.39 sec
