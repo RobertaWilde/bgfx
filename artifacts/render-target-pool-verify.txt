@@ -1,0 +1,10 @@
+[test] single pass acquisition and overwrite
+[test] multi-pass chain dependency lifetime
+[test] cross-frame reuse and explicit retirement barrier
+[test] size, format and flag changes use distinct descriptors
+[test] hard target cap, eviction and configuration clamping
+[test] invalid descriptors, forged leases and duplicate release
+[test] concurrent allocation has no alias or data race
+[test] concurrent duplicate releases and diagnostic readers
+[test] RAII guard and backend failure observability
+RENDER_TARGET_POOL: RESULT: PASS

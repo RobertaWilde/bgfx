@@ -1,0 +1,2 @@
+bgfx runtime smoke: acquires=5 hits=4 creates=1 releases=5
+BGFX_ADAPTER_RUNTIME_SMOKE: PASS

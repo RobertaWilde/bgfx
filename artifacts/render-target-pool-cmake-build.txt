@@ -1,0 +1,2 @@
+[ 50%] Built target render_target_pool_tests
+[100%] Built target render_target_pool_bench

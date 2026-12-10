@@ -1,0 +1,13 @@
+round order=pool-first pool_median=20.000ns legacy_median=20.000ns ratio_median=1.0000 pool_min=20.000ns legacy_min=20.000ns ratio_min=1.0000 checksum=240000
+round order=legacy-first pool_median=20.000ns legacy_median=20.000ns ratio_median=1.0000 pool_min=20.000ns legacy_min=20.000ns ratio_min=1.0000 checksum=360000
+round order=pool-first pool_median=20.000ns legacy_median=20.000ns ratio_median=1.0000 pool_min=20.000ns legacy_min=20.000ns ratio_min=1.0000 checksum=480000
+round order=legacy-first pool_median=20.000ns legacy_median=20.000ns ratio_median=1.0000 pool_min=20.000ns legacy_min=20.000ns ratio_min=1.0000 checksum=600000
+round order=pool-first pool_median=20.000ns legacy_median=20.000ns ratio_median=1.0000 pool_min=20.000ns legacy_min=20.000ns ratio_min=1.0000 checksum=720000
+BENCH_SUMMARY best_pool_median=20.000ns best_legacy_median=20.000ns median_ratio_of_round_medians=1.0000 median_ratio_of_best_samples=1.0000
+tsc round=0 pool_cycles=71.00 legacy_cycles=77.01 ratio=0.9220
+tsc round=1 pool_cycles=70.66 legacy_cycles=77.29 ratio=0.9141
+tsc round=2 pool_cycles=71.24 legacy_cycles=78.46 ratio=0.9079
+tsc round=3 pool_cycles=71.53 legacy_cycles=76.49 ratio=0.9351
+tsc round=4 pool_cycles=71.80 legacy_cycles=78.29 ratio=0.9171
+BENCH_TSC_SUMMARY median_ratio=0.9171 threshold=1.05 checksum=1040000 RESULT: PASS
+RENDER_TARGET_POOL_BENCH: RESULT: PASS (threshold 1.05, median ratio 1.0000)

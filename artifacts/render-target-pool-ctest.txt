@@ -1,0 +1,9 @@
+Test project /tmp/uid76671-render-target-pool/cmake
+    Start 1: render_target_pool_quick
+1/2 Test #1: render_target_pool_quick .........   Passed    0.01 sec
+    Start 2: render_target_pool_bench_quick
+2/2 Test #2: render_target_pool_bench_quick ...   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.02 sec
